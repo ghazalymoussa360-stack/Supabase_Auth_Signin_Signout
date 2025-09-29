@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Supabase Auth</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- MDBootstrap CSS -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/mdb-ui-kit/7.3.2/mdb.min.css" rel="stylesheet" />
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" />
+    <style>
+        body {
+            background-color: #eee;
+            font-family: Arial, sans-serif;
+        }
+        .hidden {
+            display: none !important;
+        }
+        .btn-loading .btn-text {
+            display: none;
+        }
+        .btn-loading .spinner-border {
+            display: inline-block !important;
+        }
+        .alert-message {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            min-width: 300px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Message d'alerte global -->
+    <div id="global-alert" class="alert alert-success alert-message hidden" role="alert"></div>
+
+<div class="container my-5" style="text-align: center;">
+    <h1 class="text-center mb-4">Welcome to Supabase Auth Example</h1>
+
+    <!-- Section pour l'utilisateur connecté -->
+    <div id="user-info" class="card p-4 hidden" style="max-width: 500px; margin: auto;">
+        <p>Bienvenue !</p>
+        <p>Email: <strong id="user-email"></strong></p>
+        <p>Username: <strong id="profile-username"></strong></p>
+        <a href="#!" id="user-modification-link" class="ms-2" style="font-size: 0.8em;">(modifier Votre nom d'utilisateur)</a>
+        <div class="mt-3">
+            <button id="logout-button" class="btn btn-danger">Déconnexion (Sign Out)</button>
+        </div>
+    </div>
+
+    <!-- Section pour la mise à jour du mot de passe -->
+    <div id="password-update-section" class="hidden">
+        <div class="row d-flex justify-content-center align-items-center">
+            <div class="col-lg-6 col-xl-5">
+                <div class="card text-black" style="border-radius: 25px;">
+                    <div class="card-body p-md-5">
+                        <p class="text-center h1 fw-bold mb-5 mx-1 mx-md-4 mt-4">Définir un nouveau mot de passe</p>
+                        <form id="password-update-form" class="mx-1 mx-md-4">
+                            <div class="d-flex flex-row align-items-center mb-4">
+                                <i class="fas fa-lock fa-lg me-3 fa-fw"></i>
+                                <div data-mdb-input-init class="form-outline flex-fill mb-0">
+                                    <input type="password" id="new-password" class="form-control" required minlength="6" />
+                                    <label class="form-label" for="new-password">Nouveau mot de passe</label>
+                                    <div class="form-text">Minimum 6 caractères</div>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-row align-items-center mb-4">
+                                <i class="fas fa-key fa-lg me-3 fa-fw"></i>
+                                <div data-mdb-input-init class="form-outline flex-fill mb-0">
+                                    <input type="password" id="new-password-confirm" class="form-control" required minlength="6" />
+                                    <label class="form-label" for="new-password-confirm">Confirmer le nouveau mot de passe</label>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-center mx-4 mb-3 mb-lg-4">
+                                <button type="submit" id="update-password-btn" class="btn btn-primary btn-lg">
+                                    <span class="btn-text">Mettre à jour</span>
+                                    <div class="spinner-border spinner-border-sm hidden" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </button>
+                            </div>
+                        </form>
+                        <div class="text-center mt-3">
+                            <a href="#!" id="back-to-login" class="link-info">Retour à la connexion</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section pour les formulaires (visible si non connecté) -->
+    <div id="auth-forms">
+        <div class="row d-flex justify-content-center align-items-center">
+            <!-- Colonne Sign In (visible par défaut) -->
+            <div id="signin-column" class="col-lg-6 col-xl-5 mb-4">
+                <div class="card text-black" style="border-radius: 25px;">
+                    <div class="card-body p-md-5">
+                        <p class="text-center h1 fw-bold mb-5 mx-1 mx-md-4 mt-4">Sign In</p>
+                        <form id="login-form" class="mx-1 mx-md-4">
+                            <div class="d-flex flex-row align-items-center mb-4">
+                                <i class="fas fa-envelope fa-lg me-3 fa-fw"></i>
+                                <div data-mdb-input-init class="form-outline flex-fill mb-0">
+                                    <input type="email" id="login-email" class="form-control" required />
+                                    <label class="form-label" for="login-email">Your Email</label>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-row align-items-center mb-4">
+                                <i class="fas fa-lock fa-lg me-3 fa-fw"></i>
+                                <div data-mdb-input-init class="form-outline flex-fill mb-0">
+                                    <input type="password" id="login-password" class="form-control" required />
+                                    <label class="form-label" for="login-password">Password</label>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-center mx-4 mb-3 mb-lg-4">
+                                <button type="submit" class="btn btn-primary btn-lg">Login</button>
+                            </div>
+                        </form>
+
+                        <a href="#!" id="password-recovery-link" class="small link-info">Forgot password ?</a>
+                        <p class="mb-5 pb-lg-2" style="color: #393f81;">Don't have an account? 
+                            <a href="#!" id="show-signup" class="link-info">Register here</a></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Colonne Sign Up (cachée par défaut) -->
+            <div id="signup-column" class="col-lg-6 col-xl-5 hidden">
+                <div class="card text-black" style="border-radius: 25px;">
+                    <div class="card-body p-md-5">
+                        <p class="text-center h1 fw-bold mb-5 mx-1 mx-md-4 mt-4">Sign Up</p>
+                        <form id="signup-form" class="mx-1 mx-md-4">
+                            <div class="d-flex flex-row align-items-center mb-4">
+                                <i class="fas fa-user fa-lg me-3 fa-fw"></i>
+                                <div data-mdb-input-init class="form-outline flex-fill mb-0">
+                                    <input type="text" id="signup-username" class="form-control" required />
+                                    <label class="form-label" for="signup-username">Username</label>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-row align-items-center mb-4">
+                                <i class="fas fa-envelope fa-lg me-3 fa-fw"></i>
+                                <div data-mdb-input-init class="form-outline flex-fill mb-0">
+                                    <input type="email" id="signup-email" class="form-control" required />
+                                    <label class="form-label" for="signup-email">Your Email</label>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-row align-items-center mb-4">
+                                <i class="fas fa-lock fa-lg me-3 fa-fw"></i>
+                                <div data-mdb-input-init class="form-outline flex-fill mb-0">
+                                    <input type="password" id="signup-password" class="form-control" required minlength="6" />
+                                    <label class="form-label" for="signup-password">Password</label>
+                                    <div class="form-text">Minimum 6 caractères</div>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-row align-items-center mb-4">
+                                <i class="fas fa-key fa-lg me-3 fa-fw"></i>
+                                <div data-mdb-input-init class="form-outline flex-fill mb-0">
+                                    <input type="password" id="signup-password-confirm" class="form-control" required minlength="6" />
+                                    <label class="form-label" for="signup-password-confirm">Repeat your password</label>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-center mx-4 mb-3 mb-lg-4">
+                                <button type="submit" class="btn btn-primary btn-lg">Register</button>
+                            </div>
+                        </form>
+                        <div class="text-center mt-3">
+                            <a href="#!" id="show-login" class="link-info">Already have an account? Sign In</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MDBootstrap JS -->
+<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mdb-ui-kit/7.3.2/mdb.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Configuration du client dés Supabase
+        const SUPABASE_URL = 'https://ptkvcmcgojdptvlakdzv.supabase.co'; 
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB0a3ZjbWNnb2pkcHR2bGFrZHp2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg4NzIzOTMsImV4cCI6MjA3NDQ0ODM5M30.GY-hiTpfKgjixx4T-Sd40C_0Qol-9rf0FmYbPWWH1PE';
+
+        // Initialisation du client Supabase
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // Éléments du DOM
+        const loginForm = document.getElementById('login-form');
+        const signupForm = document.getElementById('signup-form');
+        const logoutButton = document.getElementById('logout-button');
+        const userInfo = document.getElementById('user-info');
+        const userEmail = document.getElementById('user-email');
+        const profileUsername = document.getElementById('profile-username');
+        const authForms = document.getElementById('auth-forms');
+        const passwordUpdateSection = document.getElementById('password-update-section');
+        const passwordUpdateForm = document.getElementById('password-update-form');
+        const passwordRecoveryLink = document.getElementById('password-recovery-link');
+        const showSignup = document.getElementById('show-signup');
+        const showLogin = document.getElementById('show-login');
+        const signinColumn = document.getElementById('signin-column');
+        const signupColumn = document.getElementById('signup-column');
+        const updatePasswordBtn = document.getElementById('update-password-btn');
+        const backToLogin = document.getElementById('back-to-login');
+        const globalAlert = document.getElementById('global-alert');
+
+        // Fonction pour afficher des messages d'alerte
+        function showAlert(message, type = 'success') {
+            globalAlert.textContent = message;
+            globalAlert.className = `alert alert-${type} alert-message`;
+            globalAlert.classList.remove('hidden');
+            
+            setTimeout(() => {
+                globalAlert.classList.add('hidden');
+            }, 5000);
+        }
+
+        // Fonction utilitaire pour afficher/masquer les éléments
+        function showElement(element) {
+            if (!element) return;
+            element.classList.remove('hidden');
+        }
+
+        function hideElement(element) {
+            if (!element) return;
+            element.classList.add('hidden');
+        }
+
+        // Fonction pour afficher/masquer le loading
+        function setLoading(button, isLoading) {
+            if (isLoading) {
+                button.disabled = true;
+                button.classList.add('btn-loading');
+            } else {
+                button.disabled = false;
+                button.classList.remove('btn-loading');
+            }
+        }
+
+        // Vérifier si nous sommes dans un flux de récupération de mot de passe
+       let isRecoveryFlow = false;
+// ✅ variable pour mémoriser le flux recovery 
+function checkPasswordRecovery() {
+    const hashParams = new URLSearchParams(window.location.hash.substring(1));
+    const urlParams = new URLSearchParams(window.location.search);
+    
+    const type = hashParams.get('type') || urlParams.get('type');
+    const accessToken = hashParams.get('access_token') || urlParams.get('access_token');
+    
+    const recoveryDetected = type === 'recovery' && accessToken;
+    if (recoveryDetected) isRecoveryFlow = true; // ✅ mémoriser le flux
+    return recoveryDetected;
+}
+
+        // Fonction pour nettoyer l'URL des erreurs
+        function cleanURL() {
+            const url = new URL(window.location.href);
+            const hashParams = new URLSearchParams(url.hash.substring(1));
+
+            if (hashParams.has('access_token') || hashParams.has('error') || hashParams.has('refresh_token') || hashParams.has('type')) {
+                const cleanURL = url.origin + url.pathname + url.search;
+                window.history.replaceState({}, document.title, cleanURL);
+                console.log("URL nettoyée:", cleanURL);
+            }
+        }
+
+        // Initialisation de l'interface UI au chargement de la page et gestion des états d'authentification 
+        async function initializeUI() {
+            console.log("Initialisation de l'interface UI");
+            
+            // Vérifier d'abord si nous sommes dans un flux de récupération
+            if (checkPasswordRecovery()) {
+                console.log("Détection d'un flux de récupération de mot de passe");
+                updateUI('passwordRecovery');
+                // Nettoyer l'URL APRÈS avoir détecté la récupération
+                //eanURL();
+                return;
+            }
+            
+            // Nettoyer l'URL d'abord si pas de récupération
+            cleanURL();
+            
+            // Vérifier l'état d'authentification
+            const { data: { session }, error } = await supabaseClient.auth.getSession();
+            
+            if (session) {
+                console.log("Session trouvée lors de l'initialisation:", session);
+                await loadUserProfile();
+                updateUI("loggedIn");
+            } else {
+                console.log("Aucune session, affichage du formulaire de connexion");
+                hideElement(userInfo);
+                hideElement(passwordUpdateSection);
+                showElement(authForms);
+                showElement(signinColumn);
+                hideElement(signupColumn);
+            }
+        }
+
+        // Gestion des événements pour basculer entre signin et signup 
+        showSignup.addEventListener('click', (e) => {
+            e.preventDefault();
+            hideElement(signinColumn);
+            showElement(signupColumn);
+        });
+
+        // Retour au login depuis l'inscription 
+        showLogin.addEventListener('click', (e) => {
+            e.preventDefault();
+            showElement(signinColumn);
+            hideElement(signupColumn);
+        });
+
+        // Retour à la connexion depuis la réinitialisation
+        backToLogin.addEventListener('click', (e) => {
+            e.preventDefault();
+            updateUI('loggedOut');
+        });
+
+        // --- GESTION DE L'INSCRIPTION (SIGN UP) ---
+        signupForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            console.log("Inscription en cours...");
+            const username = document.getElementById('signup-username').value;
+            const email = document.getElementById('signup-email').value;
+            const password = document.getElementById('signup-password').value;
+            const passwordRepeat = document.getElementById('signup-password-confirm').value;
+
+            if (!username) {
+                showAlert("Veuillez saisir un nom d'utilisateur !", "danger");
+                return;
+            }
+            if (password !== passwordRepeat) {
+                showAlert("Les mots de passe ne correspondent pas !", "danger");
+                return;
+            }
+            if (password.length < 6) {
+                showAlert("Le mot de passe doit contenir au moins 6 caractères !", "danger");
+                return;
+            }
+
+            try {
+                const { data: signUpData, error } = await supabaseClient.auth.signUp({
+                    email,
+                    password,
+                    options: {
+                        data: {
+                            username: username
+                        },
+                        emailRedirectTo: window.location.origin + window.location.pathname,
+                    }
+                });
+
+                if (error) {
+                    console.error("Erreur détaillée:", error);
+                    showAlert("Erreur lors de l'inscription : " + error.message, "danger");
+                } else {
+                    console.log("Réponse inscription:", signUpData);
+                    if (signUpData.user && signUpData.session === null) {
+                        showAlert("Inscription réussie ! Veuillez vérifier vos e-mails pour confirmer votre compte. Vérifiez aussi vos spams.");
+                    } else if (signUpData.user && signUpData.session) {
+                        showAlert("Un compte avec cet email existe déjà !", "warning");
+                    } else {
+                        showAlert("Inscription réussie ! Veuillez vérifier vos e-mails pour confirmer votre compte. Vérifiez aussi vos spams.");
+                    }
+                    signupForm.reset();
+                    showElement(signinColumn);
+                    hideElement(signupColumn);
+                }
+            } catch (error) {
+                console.error("Erreur catch:", error);
+                showAlert("Erreur lors de l'inscription : " + error.message, "danger");
+            }
+        });
+
+        // --- GESTION DE LA CONNEXION (SIGN IN) ---
+        loginForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            if (!email || !password) {
+                showAlert("Veuillez saisir l'email et le mot de passe", "warning");
+                return;
+            }
+
+            try {
+                console.log('Tentative de connexion avec:', email);
+                const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+                if (error) {
+                    console.error('Erreur signInWithPassword:', error);
+                    showAlert("Email ou mot de passe incorrect.", "danger");
+                    return;
+                }
+
+                console.log('Connexion réussie:', data);
+                // L'écouteur onAuthStateChange va gérer la mise à jour de l'UI 
+                loginForm.reset();
+            } catch (err) {
+                console.error('Erreur catch login:', err);
+                showAlert('Erreur login: ' + err.message, "danger");
+            }
+        });
+
+        // --- GESTION DE LA DÉCONNEXION (SIGN OUT) ---
+        logoutButton.addEventListener('click', async () => {
+            try {
+                console.log('Déconnexion : appel signOut()');
+                const { error } = await supabaseClient.auth.signOut();
+                if (error) {
+                    console.error('signOut error:', error);
+                    showAlert('Erreur lors de la déconnexion : ' + error.message, "danger");
+                    return;
+                }
+                console.log('Déconnexion réussie');
+                showAlert("Déconnexion réussie", "info");
+            } catch (err) {
+                console.error('Erreur déconnexion:', err);
+                showAlert('Erreur lors de la déconnexion : ' + err.message, "danger");
+            }
+        });
+
+        // --- GESTION DE L'ÉTAT DE L'AUTHENTIFICATION ---
+        function updateUI(state) {
+            console.log("Mise à jour UI avec état:", state);
+            
+            // Cacher tout d'abord 
+            hideElement(userInfo);
+            hideElement(authForms);
+            hideElement(passwordUpdateSection);
+
+            if (state === 'loggedIn') {
+                showElement(userInfo);
+                hideElement(authForms);
+                hideElement(passwordUpdateSection);
+                console.log("Affichage du profil utilisateur");
+            } else if (state === 'loggedOut') {
+                showElement(authForms);
+                showElement(signinColumn);
+                hideElement(signupColumn);
+                hideElement(userInfo);
+                hideElement(passwordUpdateSection);
+                console.log("Affichage du formulaire de connexion");
+            } else if (state === 'passwordRecovery') {
+                showElement(passwordUpdateSection);
+                hideElement(authForms);
+                hideElement(userInfo);
+                console.log("Affichage du formulaire de réinitialisation");
+            }
+        }
+
+        // Fonction pour charger les informations utilisateur et le profil associé 
+        async function loadUserProfile() {
+            try {
+                const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+        
+                if (userError) {
+                    console.error("Erreur lors de la récupération de l'utilisateur:", userError);
+                    updateUI('loggedOut');
+                    return;
+                }
+        
+                if (user) {
+                    console.log("Utilisateur récupéré pour le profil:", user);
+                    userEmail.textContent = user.email || 'Email non disponible';
+        
+                    // Tentative de récupération du profil depuis la table 'profiles'
+                    const { data: profile, error: profileError } = await supabaseClient
+                        .from('profiles')
+                        .select('username')
+                        .eq('id', user.id)
+                        .single();
+        
+                    if (profileError && profileError.code !== 'PGRST116') {
+                        console.warn("Avertissement : Impossible de récupérer le profil. Erreur:", profileError.message);
+                        profileUsername.textContent = user.user_metadata?.username || "Non défini";
+                    } else {
+                        profileUsername.textContent = profile?.username || user.user_metadata?.username || "Non défini";
+                    }
+                    
+                    console.log("Profil chargé - Email:", userEmail.textContent, "Username:", profileUsername.textContent);
+                    
+                    // FORCER l'affichage de la carte utilisateur
+                    updateUI("loggedIn");
+                } else {
+                    console.log("Aucun utilisateur trouvé");
+                    updateUI('loggedOut');
+                }
+            } catch (err) {
+                console.error("Erreur inattendue dans loadUserProfile:", err);
+                updateUI('loggedOut');
+            }
+        }
+
+        // Écouteur principal pour les changements d'état d'authentification 
+       supabaseClient.auth.onAuthStateChange(async (event, session) => {
+    console.log("Auth event:", event, "Session:", session);
+
+    // 🚨 Priorité absolue au recovery flow 
+    if (isRecoveryFlow || event === "PASSWORD_RECOVERY") {
+        console.log("Forçage du formulaire de récupération (priorité)");
+        updateUI('passwordRecovery');
+        return; // STOP ici, ne pas aller vers loggedIn
+    }
+
+    // Nettoyage de l'URL uniquement après update du mot de passe ou signin ou signup  
+    setTimeout(cleanURL, 100);
+
+    if (event === "SIGNED_IN" || (event === 'INITIAL_SESSION' && session)) {
+        await loadUserProfile();
+        showAlert("Connexion réussie !", "success");
+    } else if (event === "SIGNED_OUT" || (event === 'INITIAL_SESSION' && !session)) {
+        updateUI("loggedOut");
+    } else if (event === "USER_UPDATED") {
+        await loadUserProfile();
+    }
+});
+
+
+
+
+        // Initialisation au chargement de la page  
+        initializeUI();
+
+        // Événement pour modifier le nom d'utilisateur dans le profil 
+        document.getElementById('user-modification-link').addEventListener('click', async (e) => {
+            e.preventDefault();
+            try {
+                const { data: userData, error: userErr } = await supabaseClient.auth.getUser();
+                if (userErr) throw userErr;
+                const user = userData?.user || userData;
+                if (!user) return showAlert('Utilisateur non trouvé.', "warning");
+
+                const newUsername = prompt("Entrez votre nouveau nom d'utilisateur :", profileUsername.textContent);
+                if (!newUsername || !newUsername.trim()) return;
+
+                const { data, error } = await supabaseClient
+                    .from('profiles')
+                    .upsert({
+                        id: user.id,
+                        username: newUsername,
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'id' });
+
+                if (error) {
+                    console.error('Upsert error:', error);
+                    showAlert('Erreur lors de la mise à jour du username : ' + error.message, "danger");
+                    return;
+                }
+
+                console.log('Upsert result:', data);
+                profileUsername.textContent = newUsername;
+                showAlert('Nom d\'utilisateur mis à jour dans Supabase.');
+            } catch (err) {
+                console.error('Erreur modification username:', err);
+                showAlert('Erreur modification username : ' + err.message, "danger");
+            }
+        });
+
+        // --- GESTION AMÉLIORÉE DE LA RÉCUPÉRATION DE MOT DE PASSE ---
+        passwordRecoveryLink.addEventListener('click', async (e) => {
+            e.preventDefault();
+            try {
+                let email = document.getElementById('login-email').value;
+                
+                if (!email) {
+                    email = prompt("Veuillez saisir votre adresse e-mail pour la récupération du mot de passe :");
+                }
+                
+                if (email) {
+                    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+                        redirectTo: window.location.origin + window.location.pathname,
+                    });
+                    
+                    if (error) {
+                        showAlert("Erreur lors de la récupération du mot de passe : " + error.message, "danger");
+                    } else {
+                        showAlert("E-mail de récupération envoyé ! Veuillez vérifier votre boîte de réception et cliquer sur le lien pour réinitialiser votre mot de passe.");
+                    }
+                }
+            } catch (error) {
+                console.error("Erreur récupération mot de passe:", error);
+                showAlert("Erreur lors de la récupération : " + error.message, "danger");
+            }
+        });
+
+        // --- CORRECTION DE LA MISE À JOUR DU MOT DE PASSE ---
+        passwordUpdateForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+        const newPassword = document.getElementById('new-password').value;
+        const newPasswordConfirm = document.getElementById('new-password-confirm').value;
+
+        if (newPassword.length < 6) {
+            showAlert("Le mot de passe doit contenir au moins 6 caractères !", "warning");
+            return;
+        }
+
+        if (newPassword !== newPasswordConfirm) {
+            showAlert("Les mots de passe ne correspondent pas !", "warning");
+            return;
+        }
+
+        setLoading(updatePasswordBtn, true);
+
+        // 🔑 Vérifier qu’on a bien une session active 
+        const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
+        if (sessionError || !session) {
+            showAlert("Session invalide ou expirée. Cliquez à nouveau sur le lien de réinitialisation.", "danger");
+            setLoading(updatePasswordBtn, false);
+            return;
+        }
+
+        console.log("Tentative de mise à jour du mot de passe...");
+
+        const { data, error } = await supabaseClient.auth.updateUser({
+            password: newPassword
+        });
+
+        if (error) {
+            console.error("Erreur updateUser:", error);
+            showAlert("Erreur lors de la mise à jour du mot de passe : " + error.message, "danger");
+            setLoading(updatePasswordBtn, false);
+            return;
+        }
+
+        console.log("Mot de passe mis à jour avec succès:", data);
+        showAlert("Mot de passe mis à jour avec succès ! Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.");
+
+        // Déconnexion et nettoyage de l'URL après mise à jour du mot de passe 
+        await supabaseClient.auth.signOut();
+        isRecoveryFlow = false; // ✅ fin du flux recovery 
+
+        const url = new URL(window.location.href);
+        const cleanURL = url.origin + url.pathname;
+        window.history.replaceState({}, document.title, cleanURL);
+
+        updateUI('loggedOut');
+        passwordUpdateForm.reset();
+
+    } catch (error) {
+        console.error("Erreur catch mise à jour mot de passe:", error);
+        showAlert("Erreur lors de la mise à jour : " + error.message, "danger");
+    } finally {
+        setLoading(updatePasswordBtn, false);
+    }
+});
+
+    });
+</script>
+</body>
+</html>
